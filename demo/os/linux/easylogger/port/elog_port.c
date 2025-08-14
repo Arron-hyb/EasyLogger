@@ -32,6 +32,9 @@
 #include <unistd.h>
 #include <time.h>
 #include <sys/syscall.h>
+#include <sys/time.h>
+#include <string.h>
+
 
 #ifdef ELOG_FILE_ENABLE
 #include <elog_file.h>
@@ -107,15 +110,20 @@ void elog_port_output_unlock(void) {
  * @return current time
  */
 const char *elog_port_get_time(void) {
-    static char cur_system_time[24] = { 0 };
-
-    time_t cur_t;
+    static char cur_system_time[32] = { 0 };  // 增加缓冲区大小以容纳毫秒部分    
+    struct timeval tv;    
     struct tm cur_tm;
 
-    time(&cur_t);
-    localtime_r(&cur_t, &cur_tm);
-
-    strftime(cur_system_time, sizeof(cur_system_time), "%Y-%m-%d %T", &cur_tm);
+    // 获取当前时间和毫秒数
+    gettimeofday(&tv, NULL);
+    localtime_r(&tv.tv_sec, &cur_tm);
+    
+    // 格式化时间字符串，包含毫秒
+    strftime(cur_system_time, sizeof(cur_system_time), "%Y-%m-%d %H:%M:%S", &cur_tm);
+    
+    // 添加毫秒部分
+    size_t len = strlen(cur_system_time);
+    snprintf(cur_system_time + len, sizeof(cur_system_time) - len, ".%03ld", tv.tv_usec / 1000);
 
     return cur_system_time;
 }
@@ -141,7 +149,7 @@ const char *elog_port_get_p_info(void) {
 const char *elog_port_get_t_info(void) {
     static char cur_thread_info[10] = { 0 };
 
-    snprintf(cur_thread_info, 10, "tid:%04d", syscall(SYS_gettid));
+    snprintf(cur_thread_info, 10, "tid:%04ld", syscall(SYS_gettid));
 
     return cur_thread_info;
 }
